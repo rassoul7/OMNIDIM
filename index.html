@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>OMNIDIM — Dimensionnement GSM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg:      #05080d;
+  --bg2:     #080d14;
+  --bg3:     #0c1420;
+  --bg4:     #0f192a;
+  --card:    #0a1220;
+  --card2:   #0d1828;
+  --amber:   #e8a030;
+  --amber2:  #b87820;
+  --amber3:  #f0c060;
+  --amber-dim:#3a2800;
+  --teal:    #1ab8a0;
+  --red:     #e05050;
+  --text:    #c0ccd8;
+  --text2:   #506070;
+  --text3:   #2a3848;
+  --border:  #182030;
+  --border2: #101820;
+  --grid:    rgba(255,255,255,.025);
+  --mono:    'IBM Plex Mono', monospace;
+  --sans:    'IBM Plex Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* TOPBAR */
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  height: 52px;
+  background: rgba(5,8,13,.95);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1.75rem;
+  backdrop-filter: blur(10px);
+}
+.logo {
+  font-family: var(--mono);
+  font-size: 15px; font-weight: 600;
+  letter-spacing: .12em;
+  color: var(--amber);
+  display: flex; align-items: center; gap: 14px;
+}
+.logo-sep { width: 1px; height: 20px; background: var(--border); }
+.logo-desc { font-family: var(--sans); font-size: 11px; font-weight: 400; color: var(--text2); letter-spacing: .04em; }
+.topbar-meta {
+  display: flex; align-items: center; gap: 16px;
+  font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: .06em;
+}
+.live-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* LAYOUT */
+.main {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  min-height: calc(100vh - 52px);
+}
+
+/* SIDEBAR */
+.sidebar {
+  background: rgba(8,13,20,.9);
+  border-right: 1px solid var(--border);
+  padding: 1.25rem;
+  overflow-y: auto;
+  max-height: calc(100vh - 52px);
+  position: sticky; top: 52px;
+}
+
+.section-label {
+  font-family: var(--mono);
+  font-size: 9px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: .18em;
+  color: var(--text3);
+  margin: 1.25rem 0 .75rem;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::before { content:''; width: 12px; height: 1px; background: var(--amber2); }
+.section-label::after  { content:''; flex:1; height: 1px; background: var(--border); }
+
+.field { margin-bottom: 10px; }
+.field label {
+  display: flex; align-items: baseline; gap: 6px;
+  font-size: 11px; font-weight: 400; color: var(--text2);
+  margin-bottom: 5px; letter-spacing: .02em;
+}
+.field label .lunit {
+  font-family: var(--mono); font-size: 9px; color: var(--text3);
+}
+.unit-wrap { position: relative; }
+.unit-wrap input { padding-right: 42px; }
+.unit-tag {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  font-family: var(--mono); font-size: 9px; color: var(--text3); pointer-events: none;
+}
+
+input, select {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-family: var(--mono);
+  outline: none;
+  transition: border .12s, box-shadow .12s;
+  appearance: none;
+}
+input:focus {
+  border-color: var(--amber2);
+  box-shadow: 0 0 0 2px rgba(184,120,32,.15);
+}
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Toggle buttons */
+.toggle-grid { display: grid; gap: 6px; }
+.toggle-grid.cols2 { grid-template-columns: 1fr 1fr; }
+.toggle-grid.cols3 { grid-template-columns: 1fr 1fr 1fr; }
+
+.tbtn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text2);
+  font-family: var(--mono);
+  font-size: 11px; font-weight: 400;
+  padding: 8px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .12s;
+  letter-spacing: .04em;
+}
+.tbtn:hover { border-color: var(--amber2); color: var(--text); }
+.tbtn.active {
+  background: var(--amber-dim);
+  border-color: var(--amber);
+  color: var(--amber);
+  font-weight: 500;
+}
+
+/* Hint */
+.hint { font-size: 10px; color: var(--text3); margin-top: 3px; line-height: 1.5; }
+
+/* CALC BTN */
+.calc-btn {
+  width: 100%;
+  margin-top: 1.25rem;
+  background: transparent;
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+  color: var(--amber);
+  font-family: var(--mono);
+  font-size: 12px; font-weight: 500;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  padding: 12px;
+  cursor: pointer;
+  transition: all .15s;
+  position: relative; overflow: hidden;
+}
+.calc-btn::before {
+  content: '';
+  position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(232,160,48,.12), transparent);
+  transition: left .3s;
+}
+.calc-btn:hover {
+  background: var(--amber-dim);
+  box-shadow: 0 0 20px rgba(232,160,48,.2);
+}
+.calc-btn:hover::before { left: 100%; }
+
+.reset-btn {
+  width: 100%;
+  margin-top: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 8px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.reset-btn:hover { border-color: var(--text3); color: var(--text2); }
+
+/* PANEL */
+.panel {
+  padding: 1.5rem;
+  background: rgba(5,8,13,.6);
+  overflow-y: auto;
+}
+
+/* EMPTY */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 65vh; gap: 12px; color: var(--text3); text-align: center;
+}
+.empty-reticle {
+  width: 80px; height: 80px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  position: relative;
+  opacity: .5;
+}
+.empty-reticle::before, .empty-reticle::after {
+  content: ''; position: absolute; background: var(--border);
+}
+.empty-reticle::before { left: 50%; top: 0; width: 1px; height: 100%; transform: translateX(-50%); }
+.empty-reticle::after  { top: 50%;  left: 0; height: 1px; width: 100%; transform: translateY(-50%); }
+.empty-title { font-family: var(--mono); font-size: 13px; color: var(--text2); letter-spacing: .06em; margin-top: 8px; }
+.empty-sub { font-size: 11px; max-width: 280px; line-height: 1.7; }
+
+/* RESULTS */
+.results { display: none; }
+.results.show { display: block; }
+
+/* SECTION HEADER */
+.sec-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.sec-title {
+  font-family: var(--mono); font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: .14em; color: var(--text2);
+  display: flex; align-items: center; gap: 10px;
+}
+.sec-title::before { content:''; width: 16px; height: 1px; background: var(--amber); }
+.sec-sub { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+
+.export-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.export-btn:hover { border-color: var(--amber2); color: var(--amber); }
+
+/* KPI STRIP */
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-bottom: 1.25rem; background: var(--border); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.kpi {
+  background: var(--card);
+  padding: .9rem 1rem;
+  position: relative;
+}
+.kpi::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  background: var(--kpi-accent, var(--amber));
+  opacity: .6;
+}
+.kpi-label { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .12em; color: var(--text3); margin-bottom: 8px; }
+.kpi-value { font-family: var(--mono); font-size: 30px; font-weight: 300; color: var(--amber); line-height: 1; }
+.kpi-unit  { font-family: var(--mono); font-size: 9px; color: var(--text3); margin-top: 4px; letter-spacing: .06em; }
+.kpi-detail { font-family: var(--mono); font-size: 9px; color: var(--text2); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border2); }
+
+/* GRID */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-bottom: 1.25rem; background: var(--border); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.grid3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; margin-bottom: 1.25rem; background: var(--border); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+
+/* PANEL CARD */
+.pc {
+  background: var(--card);
+  padding: 1.1rem;
+}
+.pc-title {
+  font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .14em;
+  color: var(--text3); margin-bottom: .9rem;
+  padding-bottom: .6rem; border-bottom: 1px solid var(--border2);
+  display: flex; align-items: center; gap: 8px;
+}
+.pc-title .pc-accent { width: 8px; height: 1px; background: var(--pc-color, var(--amber)); display: inline-block; }
+
+/* STEPS */
+.steps { display: flex; flex-direction: column; gap: 1px; background: var(--border2); }
+.step { background: var(--bg3); padding: .65rem .8rem; display: flex; gap: 10px; align-items: flex-start; }
+.step-n {
+  font-family: var(--mono); font-size: 9px; font-weight: 500;
+  color: var(--amber2); width: 16px; flex-shrink: 0; padding-top: 2px; letter-spacing: .04em;
+}
+.step-body { flex: 1; min-width: 0; }
+.step-title { font-size: 11px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+.step-formula {
+  font-family: var(--mono); font-size: 10.5px; color: var(--amber);
+  padding: 3px 0; display: block;
+}
+.step-detail { font-family: var(--mono); font-size: 9px; color: var(--text2); margin-top: 2px; }
+
+/* GoS bar */
+.gos-wrap { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--border2); }
+.gos-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.gos-label { font-family: var(--mono); font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: .1em; }
+.gos-val { font-family: var(--mono); font-size: 10px; color: var(--amber); }
+.gos-track { background: var(--bg); border: 1px solid var(--border); border-radius: 2px; height: 6px; overflow: hidden; }
+.gos-fill { height: 100%; border-radius: 1px; background: var(--teal); transition: width .5s ease; }
+.gos-scale { display: flex; justify-content: space-between; margin-top: 3px; font-family: var(--mono); font-size: 8px; color: var(--text3); }
+
+/* TABLE */
+.rtable { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+.rtable th { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: var(--text3); padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; font-weight: 500; }
+.rtable td { padding: 7px 8px; border-bottom: 1px solid var(--border2); color: var(--text2); }
+.rtable tr:last-child td { border-bottom: none; }
+.rtable td.val { color: var(--text); }
+.rtable td.out { color: var(--amber); }
+.rtable td.na  { color: var(--text3); }
+
+/* FORMULA BLOCK */
+.fline { padding: 5px 0; border-bottom: 1px solid var(--border2); }
+.fline:last-child { border-bottom: none; }
+.flabel { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: var(--text3); margin-bottom: 3px; }
+.fcode { font-family: var(--mono); font-size: 10.5px; color: var(--amber); line-height: 1.5; }
+
+/* CHART */
+.chart-wrap { position: relative; height: 190px; }
+
+/* SEPARATOR */
+.vsep { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+
+/* PRINT */
+@media print {
+  .topbar, .sidebar { display: none !important; }
+  body { background: #fff; color: #000; background-image: none; }
+  .main { grid-template-columns: 1fr; }
+  .panel { padding: .5rem; }
+  .kpi, .pc { background: #f8f8f8; border: 1px solid #ddd; }
+  .kpi-value { color: #b87820; }
+  .kpi-label, .kpi-unit, .kpi-detail { color: #666; }
+  .step { background: #f4f4f4; }
+  .step-formula, .fcode { color: #b87820; }
+  .gos-track { background: #eee; border-color: #ccc; }
+  .rtable td, .rtable th { color: #333; border-color: #ddd; }
+  .rtable td.out { color: #b87820; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    OMNIDIM
+    <div class="logo-sep"></div>
+    <span class="logo-desc">Outil de dimensionnement reseau GSM · ESP UCAD · Dr. Fall</span>
+  </div>
+  <div class="topbar-meta">
+    <div class="live-dot"></div>
+    <span>DIC2 INFO / M1 GLSI</span>
+    <span style="color:var(--text3)">v1.0</span>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+
+  <div class="section-label">Zone et population</div>
+
+  <div class="form-row">
+    <div class="field">
+      <label>Surface <span class="lunit">km2</span></label>
+      <input type="number" id="surface" value="500" min="1">
+    </div>
+    <div class="field">
+      <label>Densite <span class="lunit">hab/km2</span></label>
+      <input type="number" id="densite" value="5000" min="1">
+    </div>
+  </div>
+  <div class="field">
+    <label>Taux de penetration <span class="lunit">%</span></label>
+    <input type="number" id="penetration" value="80" min="1" max="100">
+    <div class="hint">Proportion d'abonnes dans la population cible</div>
+  </div>
+
+  <div class="section-label">Trafic et qualite de service</div>
+
+  <div class="form-row">
+    <div class="field">
+      <label>Trafic / abonne <span class="lunit">mErl</span></label>
+      <input type="number" id="trafic_abo" value="25" min="1">
+    </div>
+    <div class="field">
+      <label>GoS cible <span class="lunit">%</span></label>
+      <input type="number" id="gos" value="2" min="0.1" max="20" step="0.1">
+    </div>
+  </div>
+  <div class="field">
+    <label>Taux d'activite (heure chargee) <span class="lunit">%</span></label>
+    <input type="number" id="activite" value="10" min="1" max="100">
+    <div class="hint">Pourcentage d'abonnes actifs simultanement</div>
+  </div>
+
+  <div class="section-label">Parametres radio</div>
+
+  <div class="field">
+    <label>Frequence</label>
+    <div class="toggle-grid cols2">
+      <button class="tbtn active" onclick="setFreq(900,this)">900 MHz</button>
+      <button class="tbtn" onclick="setFreq(1800,this)">1800 MHz</button>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="field">
+      <label>Hauteur BTS <span class="lunit">m</span></label>
+      <input type="number" id="hb" value="30" min="10" max="200">
+    </div>
+    <div class="field">
+      <label>Hauteur MS <span class="lunit">m</span></label>
+      <input type="number" id="hm" value="1.5" min="0.5" max="10" step="0.5">
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Environnement</label>
+    <div class="toggle-grid cols3">
+      <button class="tbtn active" onclick="setEnv('urbain',this)">Urbain</button>
+      <button class="tbtn" onclick="setEnv('suburbain',this)">Suburbain</button>
+      <button class="tbtn" onclick="setEnv('rural',this)">Rural</button>
+    </div>
+  </div>
+
+  <button class="calc-btn" onclick="calculer()">Calculer</button>
+  <button class="reset-btn" onclick="resetForm()">Reinitialiser</button>
+
+</div>
+
+<!-- PANEL -->
+<div class="panel">
+
+  <div class="empty-state" id="emptyState">
+    <div class="empty-reticle"></div>
+    <div class="empty-title">En attente de parametres</div>
+    <div class="empty-sub">Renseignez les parametres reseau puis lancez le calcul pour obtenir le dimensionnement complet.</div>
+    <div style="margin-top:1rem;font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:.1em">
+      OKUMURA-HATA &nbsp;·&nbsp; ERLANG-B &nbsp;·&nbsp; GSM 900/1800
+    </div>
+  </div>
+
+  <div class="results" id="results">
+
+    <div class="sec-head">
+      <div class="sec-title">Resultats du dimensionnement</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="sec-sub" id="results-sub"></div>
+        <button class="export-btn" onclick="window.print()">Imprimer</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-row" style="margin-bottom:1.25rem">
+      <div class="kpi" style="--kpi-accent:var(--amber)">
+        <div class="kpi-label">BTS necessaires</div>
+        <div class="kpi-value" id="k-bts">—</div>
+        <div class="kpi-unit">stations de base</div>
+        <div class="kpi-detail" id="k-bts-sub">—</div>
+      </div>
+      <div class="kpi" style="--kpi-accent:var(--teal)">
+        <div class="kpi-label">Rayon cellule</div>
+        <div class="kpi-value" id="k-rayon">—</div>
+        <div class="kpi-unit">kilometres</div>
+        <div class="kpi-detail" id="k-rayon-sub">—</div>
+      </div>
+      <div class="kpi" style="--kpi-accent:#a060e0">
+        <div class="kpi-label">TRX par BTS</div>
+        <div class="kpi-value" id="k-trx">—</div>
+        <div class="kpi-unit">emetteurs-recepteurs</div>
+        <div class="kpi-detail" id="k-trx-sub">—</div>
+      </div>
+      <div class="kpi" style="--kpi-accent:#e05050">
+        <div class="kpi-label">Trafic total</div>
+        <div class="kpi-value" id="k-trafic">—</div>
+        <div class="kpi-unit">Erlang</div>
+        <div class="kpi-detail" id="k-trafic-sub">—</div>
+      </div>
+    </div>
+
+    <!-- Couverture + Capacite -->
+    <div class="grid2">
+      <div class="pc">
+        <div class="pc-title" style="--pc-color:var(--amber)"><span class="pc-accent"></span>Couverture radio — Okumura-Hata</div>
+        <div class="steps" id="steps-couv"></div>
+      </div>
+      <div class="pc">
+        <div class="pc-title" style="--pc-color:var(--teal)"><span class="pc-accent" style="background:var(--teal)"></span>Capacite trafic — Erlang B</div>
+        <div class="steps" id="steps-cap"></div>
+        <div class="gos-wrap">
+          <div class="gos-header">
+            <span class="gos-label">Grade of Service</span>
+            <span class="gos-val" id="gos-val-label">—</span>
+          </div>
+          <div class="gos-track"><div class="gos-fill" id="gos-fill" style="width:2%"></div></div>
+          <div class="gos-scale"><span>0 %</span><span>10 %</span><span>20 %</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graphiques -->
+    <div class="grid2">
+      <div class="pc">
+        <div class="pc-title"><span class="pc-accent"></span>Erlang B — Canaux requis vs Trafic offert</div>
+        <div class="chart-wrap"><canvas id="chartErlang"></canvas></div>
+      </div>
+      <div class="pc">
+        <div class="pc-title" style="--pc-color:#a060e0"><span class="pc-accent" style="background:#a060e0"></span>Path Loss — Distance vs Attenuation</div>
+        <div class="chart-wrap"><canvas id="chartPathLoss"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Tableau + Formules -->
+    <div class="grid2">
+      <div class="pc">
+        <div class="pc-title" style="--pc-color:var(--text2)"><span class="pc-accent" style="background:var(--text2)"></span>Recapitulatif complet</div>
+        <table class="rtable">
+          <thead><tr><th>Parametre</th><th>Entree</th><th>Sortie</th></tr></thead>
+          <tbody id="recap-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pc">
+        <div class="pc-title"><span class="pc-accent"></span>Modeles et formules utilises</div>
+        <div id="formules-section"></div>
+      </div>
+    </div>
+
+    <!-- Comparaison -->
+    <div style="border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:1.25rem">
+      <div class="pc">
+        <div class="pc-title"><span class="pc-accent"></span>Comparaison — Meme zone, 3 environnements</div>
+        <div class="chart-wrap" style="height:170px"><canvas id="chartCompare"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+let freq = 900, env = 'urbain';
+let chErlang = null, chPath = null, chComp = null;
+
+function setFreq(f, btn) {
+  freq = f;
+  document.querySelectorAll('.toggle-grid.cols2 .tbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function setEnv(e, btn) {
+  env = e;
+  document.querySelectorAll('.toggle-grid.cols3 .tbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// Erlang B — Kaufman-Roberts recursion
+function erlangB(A, N) {
+  let B = 1;
+  for (let i = 1; i <= N; i++) B = (A * B) / (i + A * B);
+  return B;
+}
+function erlangN(A, gos) {
+  if (A <= 0) return 1;
+  let N = Math.max(1, Math.ceil(A));
+  while (erlangB(A, N) > gos) N++;
+  return N;
+}
+
+// Correction Okumura-Hata
+function corrHm(f, hm) {
+  if (f >= 300) return 3.2 * Math.pow(Math.log10(11.75 * hm), 2) - 4.97;
+  return (1.1 * Math.log10(f) - 0.7) * hm - (1.56 * Math.log10(f) - 0.8);
+}
+function pathLoss(f, hb, hm, d, e) {
+  const ahm = corrHm(f, hm);
+  const Lu = 69.55 + 26.16*Math.log10(f) - 13.82*Math.log10(hb) - ahm
+           + (44.9 - 6.55*Math.log10(hb)) * Math.log10(d);
+  if (e === 'urbain')    return Lu;
+  if (e === 'suburbain') return Lu - 2*Math.pow(Math.log10(f/28),2) - 5.4;
+  return Lu - 4.78*Math.pow(Math.log10(f),2) + 18.33*Math.log10(f) - 40.94;
+}
+
+function maxPL() { return 43 + 102 - 10; }
+
+function rayonCellule(f, hb, hm, e) {
+  const Lmax = maxPL();
+  let lo = 0.1, hi = 60, mid = 1;
+  for (let i = 0; i < 80; i++) {
+    mid = (lo + hi) / 2;
+    if (pathLoss(f, hb, hm, mid, e) < Lmax) lo = mid; else hi = mid;
+  }
+  return mid;
+}
+
+const CHART_DEFAULTS = {
+  color: { amber:'#e8a030', teal:'#1ab8a0', purple:'#a060e0', red:'#e05050', dim:'#182030', text:'#506070' }
+};
+function chartOpts(extra={}) {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: CHART_DEFAULTS.color.text, font: { family: 'IBM Plex Mono', size: 9 }, boxWidth: 10, padding: 10 } }
+    },
+    scales: {
+      x: { ticks: { color: CHART_DEFAULTS.color.text, font: { family: 'IBM Plex Mono', size: 9 } }, grid: { color: CHART_DEFAULTS.color.dim } },
+      y: { ticks: { color: CHART_DEFAULTS.color.text, font: { family: 'IBM Plex Mono', size: 9 } }, grid: { color: CHART_DEFAULTS.color.dim } }
+    },
+    ...extra
+  };
+}
+
+function calculer() {
+  const S   = parseFloat(document.getElementById('surface').value);
+  const D   = parseFloat(document.getElementById('densite').value);
+  const tau = parseFloat(document.getElementById('penetration').value) / 100;
+  const a   = parseFloat(document.getElementById('trafic_abo').value) / 1000;
+  const gos = parseFloat(document.getElementById('gos').value) / 100;
+  const act = parseFloat(document.getElementById('activite').value) / 100;
+  const hb  = parseFloat(document.getElementById('hb').value);
+  const hm  = parseFloat(document.getElementById('hm').value);
+  const f   = freq;
+
+  if ([S,D,tau,a,gos,act,hb,hm].some(isNaN) || S<=0||D<=0||gos<=0) {
+    alert('Verifiez les parametres saisis.'); return;
+  }
+
+  // Couverture
+  const R        = rayonCellule(f, hb, hm, env);
+  const Scell    = 2.6 * R * R;
+  const nbBTS    = Math.ceil(S / Scell);
+  const Lrayon   = pathLoss(f, hb, hm, R, env);
+
+  // Capacite
+  const Nab      = S * D * tau;
+  const NabAct   = Nab * act;
+  const Atotal   = NabAct * a;
+  const Abts     = Atotal / nbBTS;
+  const Ncanaux  = erlangN(Abts, gos);
+  const Ntrx     = Math.ceil(Ncanaux / 8);
+  const gosReel  = erlangB(Abts, Ncanaux);
+
+  // Show
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results-sub').textContent =
+    `GSM ${f} MHz  /  ${env}  /  ${S} km2  /  ${D} hab/km2`;
+
+  // KPIs
+  document.getElementById('k-bts').textContent    = nbBTS.toLocaleString('fr-FR');
+  document.getElementById('k-bts-sub').textContent = `Scell = ${Scell.toFixed(1)} km2`;
+  document.getElementById('k-rayon').textContent  = R.toFixed(2);
+  document.getElementById('k-rayon-sub').textContent = `L(R) = ${Lrayon.toFixed(0)} dB`;
+  document.getElementById('k-trx').textContent   = Ntrx;
+  document.getElementById('k-trx-sub').textContent = `${Ncanaux} canaux / 8`;
+  document.getElementById('k-trafic').textContent = Atotal < 1000 ? Atotal.toFixed(1) : Math.round(Atotal).toLocaleString('fr-FR');
+  document.getElementById('k-trafic-sub').textContent = `${Abts.toFixed(2)} Erl/BTS`;
+
+  // GoS
+  const gosP = (gosReel * 100);
+  document.getElementById('gos-fill').style.width = Math.min(gosP * 5, 100) + '%';
+  document.getElementById('gos-fill').style.background = gosReel <= gos ? 'var(--teal)' : 'var(--red)';
+  document.getElementById('gos-val-label').textContent =
+    `${gosP.toFixed(3)} %  ${gosReel <= gos ? '— conforme' : '— depasse'}`;
+  document.getElementById('gos-val-label').style.color = gosReel <= gos ? 'var(--teal)' : 'var(--red)';
+
+  // Steps Couverture
+  const envLabel = { urbain:'Urbaine', suburbain:'Suburbaine', rural:'Rurale' };
+  document.getElementById('steps-couv').innerHTML = `
+    <div class="step"><div class="step-n">01</div><div class="step-body">
+      <div class="step-title">Parametres radio</div>
+      <div class="step-formula">f = ${f} MHz  /  hb = ${hb} m  /  hm = ${hm} m</div>
+      <div class="step-detail">Environnement : ${envLabel[env]}  /  Lmax = ${maxPL()} dB</div>
+    </div></div>
+    <div class="step"><div class="step-n">02</div><div class="step-body">
+      <div class="step-title">Calcul path loss (Okumura-Hata)</div>
+      <div class="step-formula">L(d) = f(f, hb, hm, d) — modele ${env}</div>
+      <div class="step-detail">Inversion numerique pour trouver R tel que L(R) = ${maxPL()} dB</div>
+    </div></div>
+    <div class="step"><div class="step-n">03</div><div class="step-body">
+      <div class="step-title">Rayon de cellule</div>
+      <div class="step-formula">R = ${R.toFixed(3)} km  —  L(R) = ${Lrayon.toFixed(1)} dB</div>
+    </div></div>
+    <div class="step"><div class="step-n">04</div><div class="step-body">
+      <div class="step-title">Nombre de BTS</div>
+      <div class="step-formula">Scell = 2.6 x R2 = ${Scell.toFixed(2)} km2</div>
+      <div class="step-formula">N_BTS = ceil(${S} / ${Scell.toFixed(2)}) = ${nbBTS}</div>
+    </div></div>`;
+
+  // Steps Capacite
+  document.getElementById('steps-cap').innerHTML = `
+    <div class="step"><div class="step-n">01</div><div class="step-body">
+      <div class="step-title">Abonnes actifs</div>
+      <div class="step-formula">N = ${S} x ${D} x ${tau.toFixed(2)} x ${act.toFixed(2)} = ${Math.round(NabAct).toLocaleString('fr-FR')}</div>
+    </div></div>
+    <div class="step"><div class="step-n">02</div><div class="step-body">
+      <div class="step-title">Trafic total offert</div>
+      <div class="step-formula">A = ${Math.round(NabAct).toLocaleString('fr-FR')} x ${a.toFixed(3)} = ${Atotal.toFixed(1)} Erl</div>
+    </div></div>
+    <div class="step"><div class="step-n">03</div><div class="step-body">
+      <div class="step-title">Trafic par BTS</div>
+      <div class="step-formula">A_BTS = ${Atotal.toFixed(1)} / ${nbBTS} = ${Abts.toFixed(3)} Erl</div>
+    </div></div>
+    <div class="step"><div class="step-n">04</div><div class="step-body">
+      <div class="step-title">Erlang B → canaux → TRX</div>
+      <div class="step-formula">B(${Ncanaux}, ${Abts.toFixed(2)}) = ${(gosReel*100).toFixed(3)} %</div>
+      <div class="step-formula">N = ${Ncanaux} canaux → TRX = ceil(${Ncanaux}/8) = ${Ntrx}</div>
+    </div></div>`;
+
+  // Tableau recap
+  const rows = [
+    ['Surface', `${S} km2`, null],
+    ['Densite', `${D} hab/km2`, null],
+    ['Penetration', `${(tau*100).toFixed(0)} %`, null],
+    ['Trafic/abonne', `${(a*1000).toFixed(0)} mErl`, null],
+    ['GoS cible', `${(gos*100).toFixed(1)} %`, null],
+    ['Activite', `${(act*100).toFixed(0)} %`, null],
+    [null, null, null],
+    ['Rayon R', null, `${R.toFixed(3)} km`],
+    ['Path loss a R', null, `${Lrayon.toFixed(0)} dB`],
+    ['Nb BTS', null, `${nbBTS}`],
+    ['Canaux / BTS', null, `${Ncanaux}`],
+    ['TRX / BTS', null, `${Ntrx}`],
+    ['TRX total', null, `${nbBTS * Ntrx}`],
+    ['Trafic total', null, `${Atotal.toFixed(1)} Erl`],
+    ['GoS reel', null, `${(gosReel*100).toFixed(3)} %`],
+  ];
+  document.getElementById('recap-tbody').innerHTML = rows.map(([p,e,r]) => {
+    if (!p) return `<tr><td colspan="3" style="padding:2px;background:var(--border2)"></td></tr>`;
+    return `<tr>
+      <td>${p}</td>
+      <td class="${e ? 'val' : 'na'}">${e || '—'}</td>
+      <td class="${r ? 'out' : 'na'}">${r || '—'}</td>
+    </tr>`;
+  }).join('');
+
+  // Formules
+  const fEnv = env === 'urbain'
+    ? 'Lu = 69.55 + 26.16 log(f) - 13.82 log(hb)\n     - a(hm) + (44.9 - 6.55 log(hb)) log(d)'
+    : env === 'suburbain'
+    ? 'Lsu = Lu - 2[log(f/28)]2 - 5.4'
+    : 'Lr = Lu - 4.78[log(f)]2 + 18.33 log(f) - 40.94';
+
+  document.getElementById('formules-section').innerHTML = `
+    <div class="fline"><div class="flabel">Okumura-Hata (${env})</div><div class="fcode">${fEnv}</div></div>
+    <div class="fline"><div class="flabel">Surface cellule hexagonale</div><div class="fcode">Scell = 2.6 x R2</div></div>
+    <div class="fline"><div class="flabel">Erlang B — Kaufman-Roberts</div><div class="fcode">B(N,A) = (AN/N!) / Sum_k=0_N (Ak/k!)</div></div>
+    <div class="fline"><div class="flabel">Conversion TRX</div><div class="fcode">TRX = ceil(N_canaux / 8)</div></div>
+    <div class="fline"><div class="flabel">Abonnes actifs</div><div class="fcode">N = S x D x tau x taux_activite</div></div>`;
+
+  // Chart Erlang
+  const step = Math.max(0.1, Abts / 15);
+  const erlA = Array.from({length:35}, (_,i) => parseFloat((0.1 + i*step).toFixed(2)));
+  const erlNv = erlA.map(a => erlangN(a, gos));
+  if (chErlang) chErlang.destroy();
+  chErlang = new Chart(document.getElementById('chartErlang'), {
+    type: 'line',
+    data: {
+      labels: erlA.map(v => v.toFixed(1)),
+      datasets: [
+        { label: `N canaux (GoS ${(gos*100).toFixed(1)}%)`, data: erlNv, borderColor: CHART_DEFAULTS.color.amber, backgroundColor: 'rgba(232,160,48,.08)', fill: true, tension: 0.4, borderWidth: 1.5, pointRadius: 0 },
+        { label: `Point courant (${Abts.toFixed(2)} Erl)`, data: erlA.map(v => Math.abs(v - Abts) < step*0.8 ? Ncanaux : null), type: 'scatter', pointBackgroundColor: CHART_DEFAULTS.color.teal, pointRadius: 7, showLine: false }
+      ]
+    },
+    options: chartOpts()
+  });
+
+  // Chart Path Loss
+  const dArr = Array.from({length:30}, (_,i) => 0.5 + i*1.5);
+  const plArr = dArr.map(d => { try { return pathLoss(f,hb,hm,d,env); } catch { return null; } });
+  if (chPath) chPath.destroy();
+  chPath = new Chart(document.getElementById('chartPathLoss'), {
+    type: 'line',
+    data: {
+      labels: dArr.map(d => d.toFixed(1)),
+      datasets: [
+        { label: `L(d) — ${env}`, data: plArr, borderColor: CHART_DEFAULTS.color.purple, backgroundColor: 'rgba(160,96,224,.08)', fill: true, tension: 0.4, borderWidth: 1.5, pointRadius: 0 },
+        { label: `Lmax = ${maxPL()} dB`, data: dArr.map(() => maxPL()), borderColor: CHART_DEFAULTS.color.red, borderDash: [4,3], borderWidth: 1, pointRadius: 0 },
+        { label: `R = ${R.toFixed(2)} km`, data: dArr.map(d => Math.abs(d-R) < 0.8 ? Lrayon : null), type: 'scatter', pointBackgroundColor: CHART_DEFAULTS.color.amber, pointRadius: 7, showLine: false }
+      ]
+    },
+    options: chartOpts()
+  });
+
+  // Chart Comparaison
+  const envs = ['urbain','suburbain','rural'];
+  const envNames = ['Urbain','Suburbain','Rural'];
+  const colors = [CHART_DEFAULTS.color.amber, CHART_DEFAULTS.color.teal, CHART_DEFAULTS.color.purple];
+  const compData = envs.map(e => {
+    const Re = rayonCellule(f,hb,hm,e);
+    const Se = 2.6*Re*Re;
+    const Ne = Math.ceil(S/Se);
+    const Ae = Atotal/Ne;
+    const Ce = erlangN(Ae, gos);
+    const Te = Math.ceil(Ce/8);
+    return [parseFloat(Re.toFixed(2)), Ne, Ce, Te];
+  });
+  if (chComp) chComp.destroy();
+  chComp = new Chart(document.getElementById('chartCompare'), {
+    type: 'bar',
+    data: {
+      labels: ['Rayon (km)','Nb BTS','Canaux/BTS','TRX/BTS'],
+      datasets: envNames.map((name,i) => ({
+        label: name, data: compData[i],
+        backgroundColor: colors[i]+'44', borderColor: colors[i], borderWidth: 1
+      }))
+    },
+    options: chartOpts()
+  });
+}
+
+function resetForm() {
+  ['surface','densite','penetration','trafic_abo','gos','activite','hb','hm']
+    .forEach(id => {
+      const defaults = {surface:500,densite:5000,penetration:80,trafic_abo:25,gos:2,activite:10,hb:30,hm:1.5};
+      document.getElementById(id).value = defaults[id];
+    });
+  freq = 900; env = 'urbain';
+  document.querySelectorAll('.toggle-grid.cols2 .tbtn').forEach((b,i) => b.classList.toggle('active', i===0));
+  document.querySelectorAll('.toggle-grid.cols3 .tbtn').forEach((b,i) => b.classList.toggle('active', i===0));
+  document.getElementById('emptyState').style.display = '';
+  document.getElementById('results').classList.remove('show');
+}
+</script>
+</body>
+</html>
